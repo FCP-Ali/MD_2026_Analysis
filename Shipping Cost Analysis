@@ -1,0 +1,42 @@
+-- Looking at shipping costs last MDay
+SELECT
+    CASE
+        WHEN CONVERT_TIMEZONE('America/Toronto', CREATED_AT) >= '2026-04-12' THEN '2026'
+        ELSE '2025'
+    END                                                         AS period,
+    CURRENT_SHIPPING_PRICE_SET_SHOP_AMOUNT                        AS shipping_price,
+    COUNT(ID)                                          AS orders,
+    ROUND(SUM(CURRENT_SHIPPING_PRICE_SET_SHOP_AMOUNT), 2)         AS total_shipping_revenue
+
+FROM freshcut.shopify_mart.mart_order
+WHERE CANCELLED_AT IS NULL
+  AND (
+        (CONVERT_TIMEZONE('America/Toronto', CREATED_AT) >= '2026-04-12'
+         AND CONVERT_TIMEZONE('America/Toronto', CREATED_AT) < '2026-05-10')
+      OR
+        (CONVERT_TIMEZONE('America/Toronto', CREATED_AT) >= '2025-04-13'
+         AND CONVERT_TIMEZONE('America/Toronto', CREATED_AT) < '2025-05-11')
+  )
+
+GROUP BY GROUPING SETS (
+    (period, shipping_price)  -- breakdown by price point within each period
+    -- (period)                   -- period total
+)
+HAVING count(id) > 50
+ORDER BY period DESC, shipping_price NULLS LAST
+;
+
+-- Last time we got a 4.95 shipping order, because last year we got as many 4.95 as 5.95
+SELECT
+    CONVERT_TIMEZONE('America/Toronto', CREATED_AT)    AS order_time_et,
+    ID                                                  AS order_id,
+    current_shipping_price_set_shop_amount
+FROM freshcut.shopify_mart.mart_order
+WHERE CANCELLED_AT IS NULL
+  AND CURRENT_SHIPPING_PRICE_SET_SHOP_AMOUNT = 4.95
+  AND CONVERT_TIMEZONE('America/Toronto', CREATED_AT) >= '2025-01-01'
+  AND CONVERT_TIMEZONE('America/Toronto', CREATED_AT) < '2026-01-01'
+ORDER BY order_time_et DESC
+LIMIT 1
+;
+
