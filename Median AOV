@@ -1,0 +1,29 @@
+-- Looking at median AOV vs. average for MD vs. Full Year 2025/2026
+WITH orders AS (
+    SELECT
+        CUSTOMER_ID,
+        CURRENT_TOTAL_PRICE_SET_SHOP_AMOUNT 
+            - CURRENT_SHIPPING_PRICE_SET_SHOP_AMOUNT 
+            - CURRENT_TOTAL_TAX_SET_SHOP_AMOUNT AS order_value,
+        CASE
+            WHEN CREATED_AT >= '2026-04-12' AND CREATED_AT < '2026-05-11' THEN 'Mothers Day 2026'
+            WHEN CREATED_AT >= '2025-04-13' AND CREATED_AT < '2025-05-12' THEN 'Mothers Day 2025'
+            WHEN CREATED_AT >= '2026-01-01' AND CREATED_AT < '2026-05-11' THEN 'YTD 2026'
+            WHEN CREATED_AT >= '2025-01-01' AND CREATED_AT < '2026-01-01' THEN 'Full Year 2025'
+        END AS period
+    FROM freshcut.shopify_mart.mart_order
+    WHERE CANCEL_REASON IS NULL
+      AND DISPLAY_FINANCIAL_STATUS = 'PAID'
+      AND CUSTOMER_ID IS NOT NULL
+      AND EMAIL NOT ILIKE '%freshcutpaper%'
+      AND created_at BETWEEN '2025-01-01' AND CURRENT_DATE()
+
+SELECT
+    period,
+    MEDIAN(order_value)  AS median_aov_excl_shipping_and_taxes,
+    ROUND(AVG(order_value),2)     AS avg_aov_excl_shipping_and_taxes,
+    COUNT(*)             AS order_count
+FROM orders
+GROUP BY period
+ORDER BY period
+;
